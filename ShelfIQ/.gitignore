@@ -1,0 +1,14 @@
+
+# Maven generated files
+target/
+
+# NetBeans private settings
+nbproject/private/
+nbproject/var/
+
+# Java compiled files
+*.class
+
+# Operating system files
+.DS_Store
+Thumbs.db

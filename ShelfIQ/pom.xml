@@ -10,4 +10,13 @@
         <maven.compiler.release>26</maven.compiler.release>
         <exec.mainClass>com.shelfiq.ShelfIQ</exec.mainClass>
     </properties>
+    
+    <dependencies>
+        <dependency>
+            <groupId>com.formdev</groupId>
+            <artifactId>flatlaf</artifactId>
+            <version>3.8</version>
+        </dependency>
+    </dependencies>
+
 </project>

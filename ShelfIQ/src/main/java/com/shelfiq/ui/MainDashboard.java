@@ -71,6 +71,9 @@ public class MainDashboard extends JFrame {
 
             addMenuButton(sidebar, "Reorder Management",
                 new ReorderManagementPanel());
+            
+            addMenuButton(sidebar, "Discount Management",
+                new DiscountManagementPanel());
 
         } else if (user.getRole().equalsIgnoreCase("Inventory Staff")) {
 

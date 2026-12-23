@@ -29,82 +29,51 @@ public class MainDashboard extends JFrame {
     private JPanel createSidebar() {
 
         JPanel sidebar = new JPanel();
+
         sidebar.setPreferredSize(new Dimension(230, 0));
         sidebar.setBackground(new Color(30, 42, 56));
 
-        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
+        sidebar.setLayout(
+            new BoxLayout(sidebar, BoxLayout.Y_AXIS)
+        );
+
         sidebar.setBorder(
             BorderFactory.createEmptyBorder(25, 15, 20, 15)
         );
 
         JLabel logo = new JLabel("ShelfIQ");
+
         logo.setForeground(Color.WHITE);
         logo.setFont(new Font("Segoe UI", Font.BOLD, 27));
 
         sidebar.add(logo);
         sidebar.add(Box.createVerticalStrut(35));
 
+        String role = user.getRole();
+
         addMenuButton(sidebar, "Dashboard", null);
 
-        if (user.getRole().equalsIgnoreCase("Store Manager")) {
+        if (role.equalsIgnoreCase("Store Manager")) {
 
-            addMenuButton(sidebar, "Products",
-                new ProductManagementPanel());
+            addManagerMenu(sidebar);
 
-            addMenuButton(sidebar, "Sales",
-                new SalesManagementPanel());
+        } else if (role.equalsIgnoreCase("Inventory Staff")) {
 
-            addMenuButton(sidebar, "Purchase Orders",
-                new PurchaseOrderManagementPanel());
+            addStaffMenu(sidebar);
 
-            addMenuButton(sidebar, "Goods Receiving",
-                new GoodsReceivingPanel());
+        } else if (role.equalsIgnoreCase("Supplier")) {
 
-            addMenuButton(sidebar, "Suppliers",
-                new SupplierManagementPanel());
-            
-            addMenuButton(sidebar, "Inventory Batches",
-                new InventoryBatchManagementPanel());
+            addSupplierMenu(sidebar);
 
-            addMenuButton(sidebar, "Expiry Management",
-                new ExpiryManagementPanel());
+        } else {
 
-            addMenuButton(sidebar, "Reorder Management",
-                new ReorderManagementPanel());
-            
-            addMenuButton(sidebar, "Discount Management",
-                new DiscountManagementPanel());
-            
-            addMenuButton(sidebar, "Automatic Discounts",
-                new AutomaticDiscountPanel());
-            
-            addMenuButton(sidebar, "Reports & Analytics",
-                new ReportsPanel());
+            JOptionPane.showMessageDialog(
+                this,
+                "Unauthorized user role.",
+                "Access Denied",
+                JOptionPane.ERROR_MESSAGE
+            );
 
-        } else if (user.getRole().equalsIgnoreCase("Inventory Staff")) {
-
-            addMenuButton(sidebar, "Products",
-                new ProductManagementPanel());
-
-            addMenuButton(sidebar, "Goods Receiving",
-                new GoodsReceivingPanel());
-            
-            addMenuButton(sidebar, "Inventory Batches",
-                new InventoryBatchManagementPanel());
-
-            addMenuButton(sidebar, "Expiry Management",
-                new ExpiryManagementPanel());
-
-            addMenuButton(sidebar, "Reorder Management",
-                new ReorderManagementPanel());
-
-addMenuButton(sidebar, "Sales",
-    new SalesManagementPanel());
-
-        } else if (user.getRole().equalsIgnoreCase("Supplier")) {
-
-            addMenuButton(sidebar, "Supplier Portal",
-                new SupplierPortalPanel(user));
         }
 
         sidebar.add(Box.createVerticalGlue());
@@ -115,11 +84,76 @@ addMenuButton(sidebar, "Sales",
             new Dimension(Integer.MAX_VALUE, 40)
         );
 
+        logoutButton.setAlignmentX(Component.LEFT_ALIGNMENT);
+
         logoutButton.addActionListener(e -> logout());
 
         sidebar.add(logoutButton);
 
         return sidebar;
+    }
+
+    private void addManagerMenu(JPanel sidebar) {
+
+        addMenuButton(sidebar, "Products",
+            new ProductManagementPanel());
+
+        addMenuButton(sidebar, "Sales",
+            new SalesManagementPanel());
+
+        addMenuButton(sidebar, "Purchase Orders",
+            new PurchaseOrderManagementPanel());
+
+        addMenuButton(sidebar, "Goods Receiving",
+            new GoodsReceivingPanel());
+
+        addMenuButton(sidebar, "Suppliers",
+            new SupplierManagementPanel());
+
+        addMenuButton(sidebar, "Inventory Batches",
+            new InventoryBatchManagementPanel());
+
+        addMenuButton(sidebar, "Expiry Management",
+            new ExpiryManagementPanel());
+
+        addMenuButton(sidebar, "Reorder Management",
+            new ReorderManagementPanel());
+
+        addMenuButton(sidebar, "Discount Management",
+            new DiscountManagementPanel());
+
+        addMenuButton(sidebar, "Automatic Discounts",
+            new AutomaticDiscountPanel());
+
+        addMenuButton(sidebar, "Reports & Analytics",
+            new ReportsPanel());
+    }
+
+    private void addStaffMenu(JPanel sidebar) {
+
+        addMenuButton(sidebar, "Products",
+            new ProductManagementPanel());
+
+        addMenuButton(sidebar, "Goods Receiving",
+            new GoodsReceivingPanel());
+
+        addMenuButton(sidebar, "Inventory Batches",
+            new InventoryBatchManagementPanel());
+
+        addMenuButton(sidebar, "Expiry Management",
+            new ExpiryManagementPanel());
+
+        addMenuButton(sidebar, "Reorder Management",
+            new ReorderManagementPanel());
+
+        addMenuButton(sidebar, "Sales",
+            new SalesManagementPanel());
+    }
+
+    private void addSupplierMenu(JPanel sidebar) {
+
+        addMenuButton(sidebar, "Supplier Portal",
+            new SupplierPortalPanel(user));
     }
 
     private void addMenuButton(
@@ -144,8 +178,14 @@ addMenuButton(sidebar, "Sales",
             if (panel == null) {
                 showWelcome();
             } else {
+
                 contentPanel.removeAll();
-                contentPanel.add(panel, BorderLayout.CENTER);
+
+                contentPanel.add(
+                    panel,
+                    BorderLayout.CENTER
+                );
+
                 contentPanel.revalidate();
                 contentPanel.repaint();
             }
@@ -172,8 +212,13 @@ addMenuButton(sidebar, "Sales",
 
         contentPanel.removeAll();
 
-        JPanel welcome = new JPanel(new GridBagLayout());
-        welcome.setBackground(new Color(245, 247, 250));
+        JPanel welcome = new JPanel(
+            new GridBagLayout()
+        );
+
+        welcome.setBackground(
+            new Color(245, 247, 250)
+        );
 
         JLabel message = new JLabel(
             "Welcome to ShelfIQ, " + user.getFullName() + "!"
@@ -185,7 +230,10 @@ addMenuButton(sidebar, "Sales",
 
         welcome.add(message);
 
-        contentPanel.add(welcome, BorderLayout.CENTER);
+        contentPanel.add(
+            welcome,
+            BorderLayout.CENTER
+        );
 
         contentPanel.revalidate();
         contentPanel.repaint();
@@ -193,10 +241,20 @@ addMenuButton(sidebar, "Sales",
 
     private void logout() {
 
-        dispose();
+        int choice = JOptionPane.showConfirmDialog(
+            this,
+            "Are you sure you want to logout?",
+            "Confirm Logout",
+            JOptionPane.YES_NO_OPTION
+        );
 
-        SwingUtilities.invokeLater(() -> {
-            new LoginWindow().setVisible(true);
-        });
+        if (choice == JOptionPane.YES_OPTION) {
+
+            dispose();
+
+            SwingUtilities.invokeLater(() -> {
+                new LoginWindow().setVisible(true);
+            });
+        }
     }
 }

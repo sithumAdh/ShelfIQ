@@ -4,6 +4,7 @@ package com.shelfiq.ui;
 import com.shelfiq.dao.PurchaseOrderDAO;
 import com.shelfiq.model.PurchaseOrder;
 import com.shelfiq.model.PurchaseOrderItem;
+import com.shelfiq.model.User;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -18,12 +19,15 @@ import java.util.List;
 public class PurchaseOrderManagementPanel extends JPanel {
 
     private final PurchaseOrderDAO orderDAO = new PurchaseOrderDAO();
+    private final User user;
 
     private JTable orderTable;
     private DefaultTableModel tableModel;
     private JTextField searchField;
 
-    public PurchaseOrderManagementPanel() {
+    public PurchaseOrderManagementPanel(User user) {
+
+        this.user = user;
 
         setLayout(new BorderLayout(15, 15));
         setBackground(new Color(245, 247, 250));
@@ -35,7 +39,6 @@ public class PurchaseOrderManagementPanel extends JPanel {
         loadOrders();
     }
 
-    // HEADER
     private JPanel createHeader() {
 
         JPanel panel = new JPanel(new BorderLayout());
@@ -55,7 +58,6 @@ public class PurchaseOrderManagementPanel extends JPanel {
         return panel;
     }
 
-    // TABLE PANEL
     private JPanel createTablePanel() {
 
         JPanel panel = new JPanel(new BorderLayout(10, 15));
@@ -79,17 +81,12 @@ public class PurchaseOrderManagementPanel extends JPanel {
         toolbar.add(refreshButton);
 
         String[] columns = {
-            "Order ID",
-            "Approved By",
-            "Supplier ID",
-            "Order Date",
-            "Expected Delivery",
-            "Status",
-            "Total Amount"
+            "Order ID", "Approved By", "Supplier ID",
+            "Order Date", "Expected Delivery",
+            "Status", "Total Amount"
         };
 
         tableModel = new DefaultTableModel(columns, 0) {
-
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -98,7 +95,6 @@ public class PurchaseOrderManagementPanel extends JPanel {
 
         orderTable = new JTable(tableModel);
         orderTable.setRowHeight(35);
-        orderTable.setFont(new Font("Segoe UI", Font.PLAIN, 12));
 
         JScrollPane scrollPane = new JScrollPane(orderTable);
 
@@ -110,7 +106,6 @@ public class PurchaseOrderManagementPanel extends JPanel {
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         actions.setOpaque(false);
-
         actions.add(detailsButton);
         actions.add(statusButton);
 
@@ -121,35 +116,31 @@ public class PurchaseOrderManagementPanel extends JPanel {
         return panel;
     }
 
-    // LOAD ORDERS
     private void loadOrders() {
 
         try {
-            displayOrders(orderDAO.getAllOrders());
+            displayOrders(orderDAO.getAllOrders(user));
         } catch (SQLException e) {
             showError(e);
         }
     }
 
-    // SEARCH ORDERS
     private void searchOrders() {
 
         try {
             displayOrders(
-                orderDAO.searchOrders(searchField.getText().trim())
+                orderDAO.searchOrders(searchField.getText().trim(), user)
             );
         } catch (SQLException e) {
             showError(e);
         }
     }
 
-    // DISPLAY ORDERS
     private void displayOrders(List<PurchaseOrder> orders) {
 
         tableModel.setRowCount(0);
 
         for (PurchaseOrder order : orders) {
-
             tableModel.addRow(new Object[] {
                 order.getPurchaseOrderId(),
                 order.getApprovedBy(),
@@ -162,27 +153,21 @@ public class PurchaseOrderManagementPanel extends JPanel {
         }
     }
 
-    // CREATE PURCHASE ORDER
     private void showOrderForm() {
 
-        JTextField approvedByField = new JTextField();
         JTextField supplierField = new JTextField();
         JTextField productField = new JTextField();
         JTextField quantityField = new JTextField();
         JTextField priceField = new JTextField();
 
-        JTextField orderDateField = new JTextField(
-            LocalDate.now().toString()
-        );
+        JTextField orderDateField =
+            new JTextField(LocalDate.now().toString());
 
         JTextField deliveryDateField = new JTextField();
 
         JPanel form = new JPanel(new GridLayout(0, 2, 10, 10));
 
-        form.add(new JLabel("Approved By (User ID):"));
-        form.add(approvedByField);
-
-        form.add(new JLabel("Supplier ID (User ID):"));
+        form.add(new JLabel("Supplier ID:"));
         form.add(supplierField);
 
         form.add(new JLabel("Product ID:"));
@@ -201,9 +186,7 @@ public class PurchaseOrderManagementPanel extends JPanel {
         form.add(deliveryDateField);
 
         int result = JOptionPane.showConfirmDialog(
-            this,
-            form,
-            "Create Purchase Order",
+            this, form, "Create Purchase Order",
             JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.PLAIN_MESSAGE
         );
@@ -213,10 +196,6 @@ public class PurchaseOrderManagementPanel extends JPanel {
         }
 
         try {
-
-            int approvedBy = Integer.parseInt(
-                approvedByField.getText().trim()
-            );
 
             int supplierId = Integer.parseInt(
                 supplierField.getText().trim()
@@ -241,15 +220,13 @@ public class PurchaseOrderManagementPanel extends JPanel {
             String deliveryText = deliveryDateField.getText().trim();
 
             Date deliveryDate = deliveryText.isEmpty()
-                ? null
-                : Date.valueOf(deliveryText);
+                ? null : Date.valueOf(deliveryText);
 
-            if (approvedBy <= 0 || supplierId <= 0 ||
-                productId <= 0 || quantity <= 0 ||
-                unitPrice.signum() < 0) {
+            if (supplierId <= 0 || productId <= 0 ||
+                quantity <= 0 || unitPrice.signum() < 0) {
 
                 throw new IllegalArgumentException(
-                    "Please enter valid IDs, quantity and price."
+                    "Please enter valid supplier, product, quantity and price."
                 );
             }
 
@@ -267,7 +244,7 @@ public class PurchaseOrderManagementPanel extends JPanel {
 
             PurchaseOrder order = new PurchaseOrder(
                 0,
-                approvedBy,
+                user.getUserId(),
                 supplierId,
                 orderDate,
                 deliveryDate,
@@ -278,18 +255,13 @@ public class PurchaseOrderManagementPanel extends JPanel {
             List<PurchaseOrderItem> items = new ArrayList<>();
 
             items.add(new PurchaseOrderItem(
-                0,
-                0,
-                productId,
-                quantity,
-                unitPrice
+                0, 0, productId, quantity, unitPrice
             ));
 
-            if (orderDAO.addPurchaseOrder(order, items)) {
+            if (orderDAO.addPurchaseOrder(order, items, user)) {
 
                 JOptionPane.showMessageDialog(
-                    this,
-                    "Purchase order created successfully!"
+                    this, "Purchase order created successfully!"
                 );
 
                 loadOrders();
@@ -298,19 +270,15 @@ public class PurchaseOrderManagementPanel extends JPanel {
         } catch (NumberFormatException e) {
 
             JOptionPane.showMessageDialog(
-                this,
-                "Please enter valid numeric values.",
-                "Invalid Input",
-                JOptionPane.ERROR_MESSAGE
+                this, "Please enter valid numeric values.",
+                "Invalid Input", JOptionPane.ERROR_MESSAGE
             );
 
         } catch (IllegalArgumentException | SQLException e) {
-
             showError(e);
         }
     }
 
-    // UPDATE ORDER STATUS
     private void updateSelectedStatus() {
 
         int row = orderTable.getSelectedRow();
@@ -325,21 +293,15 @@ public class PurchaseOrderManagementPanel extends JPanel {
         int orderId = (int) tableModel.getValueAt(row, 0);
 
         String[] statuses = {
-            "Pending",
-            "Approved",
-            "Ordered",
-            "Received",
-            "Cancelled"
+            "Pending", "Approved", "Ordered",
+            "Received", "Cancelled"
         };
 
         String status = (String) JOptionPane.showInputDialog(
-            this,
-            "Select new order status:",
+            this, "Select new order status:",
             "Update Purchase Order",
             JOptionPane.QUESTION_MESSAGE,
-            null,
-            statuses,
-            tableModel.getValueAt(row, 5)
+            null, statuses, tableModel.getValueAt(row, 5)
         );
 
         if (status == null) {
@@ -348,7 +310,7 @@ public class PurchaseOrderManagementPanel extends JPanel {
 
         try {
 
-            if (orderDAO.updateOrderStatus(orderId, status)) {
+            if (orderDAO.updateOrderStatus(orderId, status, user)) {
 
                 JOptionPane.showMessageDialog(
                     this, "Purchase order status updated!"
@@ -362,7 +324,6 @@ public class PurchaseOrderManagementPanel extends JPanel {
         }
     }
 
-    // VIEW ORDER ITEMS
     private void viewSelectedItems() {
 
         int row = orderTable.getSelectedRow();
@@ -379,7 +340,7 @@ public class PurchaseOrderManagementPanel extends JPanel {
         try {
 
             List<PurchaseOrderItem> items =
-                orderDAO.getOrderItems(orderId);
+                orderDAO.getOrderItems(orderId, user);
 
             StringBuilder details = new StringBuilder();
 
@@ -396,7 +357,8 @@ public class PurchaseOrderManagementPanel extends JPanel {
 
             JOptionPane.showMessageDialog(
                 this,
-                details.length() == 0 ? "No items found." : details.toString(),
+                details.length() == 0
+                    ? "No items found." : details.toString(),
                 "Purchase Order Items",
                 JOptionPane.INFORMATION_MESSAGE
             );
@@ -409,8 +371,7 @@ public class PurchaseOrderManagementPanel extends JPanel {
     private void showError(Exception e) {
 
         JOptionPane.showMessageDialog(
-            this,
-            e.getMessage(),
+            this, e.getMessage(),
             "Purchase Order Error",
             JOptionPane.ERROR_MESSAGE
         );

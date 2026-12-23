@@ -2,6 +2,7 @@
 package com.shelfiq.ui;
 
 import com.formdev.flatlaf.FlatLightLaf;
+import com.shelfiq.model.User;
 import javax.swing.SwingUtilities;
 
 public class PurchaseOrderManagementTest {
@@ -23,8 +24,16 @@ public class PurchaseOrderManagementTest {
             frame.setSize(1300, 750);
             frame.setLocationRelativeTo(null);
 
+            User manager = new User(
+                1,
+                "Kasun Perera",
+                "kasun@shelfiq.com",
+                "0771234567",
+                "Store Manager"
+            );
+
             frame.setContentPane(
-                new PurchaseOrderManagementPanel()
+                new PurchaseOrderManagementPanel(manager)
             );
 
             frame.setVisible(true);

@@ -102,10 +102,10 @@ public class MainDashboard extends JFrame {
             new SalesManagementPanel());
 
         addMenuButton(sidebar, "Purchase Orders",
-            new PurchaseOrderManagementPanel());
+            new PurchaseOrderManagementPanel(user));
 
         addMenuButton(sidebar, "Goods Receiving",
-            new GoodsReceivingPanel());
+            new GoodsReceivingPanel(user));
 
         addMenuButton(sidebar, "Suppliers",
             new SupplierManagementPanel());
@@ -135,7 +135,7 @@ public class MainDashboard extends JFrame {
             new ProductManagementPanel());
 
         addMenuButton(sidebar, "Goods Receiving",
-            new GoodsReceivingPanel());
+            new GoodsReceivingPanel(user));
 
         addMenuButton(sidebar, "Inventory Batches",
             new InventoryBatchManagementPanel());

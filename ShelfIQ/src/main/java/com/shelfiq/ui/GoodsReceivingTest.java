@@ -2,6 +2,7 @@
 package com.shelfiq.ui;
 
 import com.formdev.flatlaf.FlatLightLaf;
+import com.shelfiq.model.User;
 import javax.swing.SwingUtilities;
 
 public class GoodsReceivingTest {
@@ -23,7 +24,17 @@ public class GoodsReceivingTest {
             frame.setSize(1250, 750);
             frame.setLocationRelativeTo(null);
 
-            frame.setContentPane(new GoodsReceivingPanel());
+            User user = new User(
+                2,
+                "Nimal Fernando",
+                "nimal@shelfiq.com",
+                "0712345678",
+                "Inventory Staff"
+            );
+
+            frame.setContentPane(
+                new GoodsReceivingPanel(user)
+            );
 
             frame.setVisible(true);
         });

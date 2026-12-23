@@ -2,6 +2,7 @@
 package com.shelfiq.dao;
 
 import com.shelfiq.database.DBConnection;
+import com.shelfiq.model.User;
 import com.shelfiq.model.PurchaseOrder;
 import com.shelfiq.model.PurchaseOrderItem;
 
@@ -9,11 +10,25 @@ import java.sql.*;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 public class PurchaseOrderDAO {
 
-    // 1. GET ALL PURCHASE ORDERS
-    public List<PurchaseOrder> getAllOrders() throws SQLException {
+    private void checkManager(User user) throws SQLException {
+
+        if (user == null ||
+            !"Store Manager".equalsIgnoreCase(user.getRole())) {
+
+            throw new SQLInvalidAuthorizationSpecException(
+                "Access denied. Store Manager permission required."
+            );
+        }
+    }
+
+    public List<PurchaseOrder> getAllOrders(User user)
+            throws SQLException {
+
+        checkManager(user);
 
         List<PurchaseOrder> orders = new ArrayList<>();
 
@@ -34,9 +49,10 @@ public class PurchaseOrderDAO {
         return orders;
     }
 
-    // 2. GET PURCHASE ORDER BY ID
-    public PurchaseOrder getOrderById(int orderId)
+    public PurchaseOrder getOrderById(int orderId, User user)
             throws SQLException {
+
+        checkManager(user);
 
         String sql = """
             SELECT * FROM purchaseorder
@@ -58,9 +74,10 @@ public class PurchaseOrderDAO {
         return null;
     }
 
-    // 3. GET ITEMS BELONGING TO AN ORDER
-    public List<PurchaseOrderItem> getOrderItems(int orderId)
-            throws SQLException {
+    public List<PurchaseOrderItem> getOrderItems(
+            int orderId, User user) throws SQLException {
+
+        checkManager(user);
 
         List<PurchaseOrderItem> items = new ArrayList<>();
 
@@ -78,7 +95,6 @@ public class PurchaseOrderDAO {
             try (ResultSet rs = ps.executeQuery()) {
 
                 while (rs.next()) {
-
                     items.add(new PurchaseOrderItem(
                         rs.getInt("POItemID"),
                         rs.getInt("PurchaseOrderID"),
@@ -93,14 +109,30 @@ public class PurchaseOrderDAO {
         return items;
     }
 
-    // 4. CREATE PURCHASE ORDER WITH ITEMS
     public boolean addPurchaseOrder(
             PurchaseOrder order,
-            List<PurchaseOrderItem> items) throws SQLException {
+            List<PurchaseOrderItem> items,
+            User user) throws SQLException {
 
-        if (items == null || items.isEmpty()) {
+        checkManager(user);
+
+        if (order == null || items == null || items.isEmpty()) {
             throw new IllegalArgumentException(
                 "A purchase order must contain at least one item."
+            );
+        }
+
+        if (order.getSupplierId() <= 0 ||
+            order.getOrderDate() == null) {
+            throw new IllegalArgumentException(
+                "Invalid supplier or order date."
+            );
+        }
+
+        if (order.getExpectedDeliveryDate() != null &&
+            order.getExpectedDeliveryDate().before(order.getOrderDate())) {
+            throw new IllegalArgumentException(
+                "Expected delivery cannot be before order date."
             );
         }
 
@@ -110,10 +142,11 @@ public class PurchaseOrderDAO {
 
             if (item.getQuantityOrdered() <= 0 ||
                 item.getUnitPrice() == null ||
-                item.getUnitPrice().signum() < 0) {
+                item.getUnitPrice().signum() < 0 ||
+                item.getProductId() <= 0) {
 
                 throw new IllegalArgumentException(
-                    "Invalid product quantity or unit price."
+                    "Invalid product, quantity or unit price."
                 );
             }
 
@@ -148,11 +181,15 @@ public class PurchaseOrderDAO {
                 try (PreparedStatement ps = con.prepareStatement(
                         orderSql, Statement.RETURN_GENERATED_KEYS)) {
 
-                    ps.setInt(1, order.getApprovedBy());
+                    ps.setInt(1, user.getUserId());
                     ps.setInt(2, order.getSupplierId());
                     ps.setDate(3, order.getOrderDate());
-                    ps.setDate(4, order.getExpectedDeliveryDate());
-                    ps.setString(5, order.getStatus());
+
+                    ps.setDate(
+                        4, order.getExpectedDeliveryDate()
+                    );
+
+                    ps.setString(5, "Pending");
                     ps.setBigDecimal(6, total);
 
                     ps.executeUpdate();
@@ -193,15 +230,27 @@ public class PurchaseOrderDAO {
                 throw e;
 
             } finally {
-
                 con.setAutoCommit(true);
             }
         }
     }
 
-    // 5. UPDATE PURCHASE ORDER STATUS
     public boolean updateOrderStatus(
-            int orderId, String status) throws SQLException {
+            int orderId, String status, User user)
+            throws SQLException {
+
+        checkManager(user);
+
+        Set<String> allowedStatuses = Set.of(
+            "Pending", "Approved", "Ordered",
+            "Received", "Cancelled"
+        );
+
+        if (status == null || !allowedStatuses.contains(status)) {
+            throw new IllegalArgumentException(
+                "Invalid purchase order status."
+            );
+        }
 
         String sql = """
             UPDATE purchaseorder
@@ -219,9 +268,10 @@ public class PurchaseOrderDAO {
         }
     }
 
-    // 6. SEARCH PURCHASE ORDERS
-    public List<PurchaseOrder> searchOrders(String keyword)
-            throws SQLException {
+    public List<PurchaseOrder> searchOrders(
+            String keyword, User user) throws SQLException {
+
+        checkManager(user);
 
         List<PurchaseOrder> orders = new ArrayList<>();
 
@@ -251,7 +301,6 @@ public class PurchaseOrderDAO {
         return orders;
     }
 
-    // 7. MAP DATABASE RECORD
     private PurchaseOrder mapOrder(ResultSet rs)
             throws SQLException {
 

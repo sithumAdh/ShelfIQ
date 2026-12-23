@@ -2,26 +2,29 @@
 package com.shelfiq.ui;
 
 import com.shelfiq.dao.GoodsReceivingDAO;
+import com.shelfiq.model.User;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.sql.*;
+import java.sql.Date;
+import java.sql.SQLException;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
-
-import com.shelfiq.database.DBConnection;
 
 public class GoodsReceivingPanel extends JPanel {
 
     private final GoodsReceivingDAO receivingDAO =
-            new GoodsReceivingDAO();
+        new GoodsReceivingDAO();
+
+    private final User user;
 
     private JTable orderTable;
     private DefaultTableModel tableModel;
 
-    public GoodsReceivingPanel() {
+    public GoodsReceivingPanel(User user) {
+
+        this.user = user;
 
         setLayout(new BorderLayout(15, 15));
         setBackground(new Color(245, 247, 250));
@@ -33,7 +36,6 @@ public class GoodsReceivingPanel extends JPanel {
         loadOrders();
     }
 
-    // HEADER
     private JPanel createHeader() {
 
         JPanel panel = new JPanel(new BorderLayout());
@@ -43,7 +45,7 @@ public class GoodsReceivingPanel extends JPanel {
         title.setFont(new Font("Segoe UI", Font.BOLD, 25));
 
         JLabel subtitle = new JLabel(
-            "Receive supplier orders and update inventory batches."
+            "Receive approved orders and update inventory batches."
         );
         subtitle.setForeground(Color.GRAY);
 
@@ -55,11 +57,15 @@ public class GoodsReceivingPanel extends JPanel {
         heading.add(Box.createVerticalStrut(5));
         heading.add(subtitle);
 
-        JButton receiveButton = new JButton("Receive Selected Order");
+        JButton receiveButton =
+            new JButton("Receive Selected Order");
+
         receiveButton.setBackground(new Color(20, 160, 145));
         receiveButton.setForeground(Color.WHITE);
 
-        receiveButton.addActionListener(e -> receiveSelectedOrder());
+        receiveButton.addActionListener(
+            e -> receiveSelectedOrder()
+        );
 
         panel.add(heading, BorderLayout.WEST);
         panel.add(receiveButton, BorderLayout.EAST);
@@ -67,7 +73,6 @@ public class GoodsReceivingPanel extends JPanel {
         return panel;
     }
 
-    // TABLE
     private JPanel createTablePanel() {
 
         JPanel panel = new JPanel(new BorderLayout(10, 15));
@@ -101,10 +106,8 @@ public class GoodsReceivingPanel extends JPanel {
         orderTable = new JTable(tableModel);
         orderTable.setRowHeight(35);
 
-        JScrollPane scrollPane = new JScrollPane(orderTable);
-
         panel.add(toolbar, BorderLayout.NORTH);
-        panel.add(scrollPane, BorderLayout.CENTER);
+        panel.add(new JScrollPane(orderTable), BorderLayout.CENTER);
 
         return panel;
     }
@@ -114,28 +117,13 @@ public class GoodsReceivingPanel extends JPanel {
 
         tableModel.setRowCount(0);
 
-        String sql = """
-            SELECT PurchaseOrderID, SupplierID, OrderDate,
-                   ExpectedDeliveryDate, Status, TotalAmount
-            FROM purchaseorder
-            WHERE Status IN ('Pending', 'Approved', 'Ordered')
-            ORDER BY OrderDate DESC
-            """;
+        try {
 
-        try (Connection con = DBConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
+            List<Object[]> orders =
+                receivingDAO.getReceivableOrders(user);
 
-            while (rs.next()) {
-
-                tableModel.addRow(new Object[] {
-                    rs.getInt("PurchaseOrderID"),
-                    rs.getInt("SupplierID"),
-                    rs.getDate("OrderDate"),
-                    rs.getDate("ExpectedDeliveryDate"),
-                    rs.getString("Status"),
-                    rs.getBigDecimal("TotalAmount")
-                });
+            for (Object[] order : orders) {
+                tableModel.addRow(order);
             }
 
         } catch (SQLException e) {
@@ -157,8 +145,6 @@ public class GoodsReceivingPanel extends JPanel {
 
         int orderId = (int) tableModel.getValueAt(row, 0);
 
-        JTextField userField = new JTextField();
-
         JTextField receivedDateField = new JTextField(
             LocalDate.now().toString()
         );
@@ -166,9 +152,6 @@ public class GoodsReceivingPanel extends JPanel {
         JTextField expiryDateField = new JTextField();
 
         JPanel form = new JPanel(new GridLayout(0, 2, 10, 10));
-
-        form.add(new JLabel("Recorded By (User ID):"));
-        form.add(userField);
 
         form.add(new JLabel("Received Date (YYYY-MM-DD):"));
         form.add(receivedDateField);
@@ -190,10 +173,6 @@ public class GoodsReceivingPanel extends JPanel {
 
         try {
 
-            int recordedBy = Integer.parseInt(
-                userField.getText().trim()
-            );
-
             Date receivedDate = Date.valueOf(
                 receivedDateField.getText().trim()
             );
@@ -202,16 +181,16 @@ public class GoodsReceivingPanel extends JPanel {
                 expiryDateField.getText().trim()
             );
 
-            if (recordedBy <= 0) {
+            if (expiryDate.before(receivedDate)) {
                 throw new IllegalArgumentException(
-                    "Invalid user ID."
+                    "Expiry date cannot be before received date."
                 );
             }
 
             int confirm = JOptionPane.showConfirmDialog(
                 this,
                 "Receive all items in purchase order #"
-                + orderId + " and create inventory batches?",
+                    + orderId + " and create inventory batches?",
                 "Confirm Goods Receiving",
                 JOptionPane.YES_NO_OPTION
             );
@@ -222,9 +201,9 @@ public class GoodsReceivingPanel extends JPanel {
 
             boolean success = receivingDAO.receiveOrder(
                 orderId,
-                recordedBy,
                 receivedDate,
-                expiryDate
+                expiryDate,
+                user
             );
 
             if (success) {
@@ -237,15 +216,6 @@ public class GoodsReceivingPanel extends JPanel {
 
                 loadOrders();
             }
-
-        } catch (NumberFormatException e) {
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Please enter a valid User ID.",
-                "Invalid Input",
-                JOptionPane.ERROR_MESSAGE
-            );
 
         } catch (IllegalArgumentException | SQLException e) {
             showError(e);

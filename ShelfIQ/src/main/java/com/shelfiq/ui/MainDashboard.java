@@ -77,6 +77,9 @@ public class MainDashboard extends JFrame {
             
             addMenuButton(sidebar, "Automatic Discounts",
                 new AutomaticDiscountPanel());
+            
+            addMenuButton(sidebar, "Reports & Analytics",
+                new ReportsPanel());
 
         } else if (user.getRole().equalsIgnoreCase("Inventory Staff")) {
 

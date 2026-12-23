@@ -103,7 +103,8 @@ addMenuButton(sidebar, "Sales",
 
         } else if (user.getRole().equalsIgnoreCase("Supplier")) {
 
-            addMenuButton(sidebar, "Supplier Portal", null);
+            addMenuButton(sidebar, "Supplier Portal",
+                new SupplierPortalPanel(user));
         }
 
         sidebar.add(Box.createVerticalGlue());

@@ -158,6 +158,105 @@ public class SupplierDAO {
         }
     }
 
+    
+    // GET SUPPLIER PURCHASE ORDERS
+    public List<Object[]> getSupplierOrders(int supplierId)
+            throws SQLException {
+
+        List<Object[]> orders = new ArrayList<>();
+
+        String sql = """
+            SELECT
+                po.PurchaseOrderID,
+                po.OrderDate,
+                po.ExpectedDeliveryDate,
+                po.Status,
+                po.TotalAmount,
+                COUNT(poi.POItemID) AS TotalItems
+            FROM PurchaseOrder po
+            LEFT JOIN PurchaseOrderItem poi
+                ON po.PurchaseOrderID = poi.PurchaseOrderID
+            WHERE po.SupplierID = ?
+            GROUP BY
+                po.PurchaseOrderID,
+                po.OrderDate,
+                po.ExpectedDeliveryDate,
+                po.Status,
+                po.TotalAmount
+            ORDER BY po.OrderDate DESC
+            """;
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, supplierId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+
+                while (rs.next()) {
+                    orders.add(new Object[] {
+                        rs.getInt("PurchaseOrderID"),
+                        rs.getDate("OrderDate"),
+                        rs.getDate("ExpectedDeliveryDate"),
+                        rs.getString("Status"),
+                        rs.getBigDecimal("TotalAmount"),
+                        rs.getInt("TotalItems")
+                    });
+                }
+            }
+        }
+
+        return orders;
+    }
+
+    // GET PURCHASE ORDER ITEMS
+    public List<Object[]> getOrderItems(
+            int purchaseOrderId, int supplierId)
+            throws SQLException {
+
+        List<Object[]> items = new ArrayList<>();
+
+        String sql = """
+            SELECT
+                p.ProductName,
+                p.SKU,
+                poi.QuantityOrdered,
+                poi.UnitPrice,
+                poi.QuantityOrdered * poi.UnitPrice AS Subtotal
+            FROM PurchaseOrderItem poi
+            JOIN Product p
+                ON poi.ProductID = p.ProductID
+            JOIN PurchaseOrder po
+                ON poi.PurchaseOrderID = po.PurchaseOrderID
+            WHERE po.PurchaseOrderID = ?
+            AND po.SupplierID = ?
+            ORDER BY p.ProductName
+            """;
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, purchaseOrderId);
+            ps.setInt(2, supplierId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+
+                while (rs.next()) {
+                    items.add(new Object[] {
+                        rs.getString("ProductName"),
+                        rs.getString("SKU"),
+                        rs.getInt("QuantityOrdered"),
+                        rs.getBigDecimal("UnitPrice"),
+                        rs.getBigDecimal("Subtotal")
+                    });
+                }
+            }
+        }
+
+        return items;
+    }
+
+    
     // MAP DATABASE RECORD
     private Supplier mapSupplier(ResultSet rs)
             throws SQLException {
